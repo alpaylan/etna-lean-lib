@@ -8,12 +8,15 @@ A workload repo's `Main.lean` is `def main := Etna.runMain [W.workload]`, giving
     lake exe etna list
 
 One JSON line per (variant, property, strategy) run, on stdout:
-`{"workload", "variant", "property", "strategy", "seed", "size", "attempts", "tests", "discards",
+`{"variant", "property", "strategy", "seed", "size", "attempts", "tests", "discards",
 "gen_errors", "status", "foundbug", "time_s", "counterexample"}`, plus `"shrunk"` with `--shrink`.
 `status` is etna-cli's: `FoundBug`, `GaveUp` (every attempt discarded) or `Passed`.
 `counterexample` is the list of the failing inputs' `repr`s, in the test's argument order, or
 `null`; `shrunk` is the same after greedy shrinking (at most `--shrink-steps` steps, default
 10000), itself a failing input.
+
+There is no `workload` field: etna-cli records the workload's own name (e.g. `bst-lean`) and lets a
+runner's fields override its own, so a runner `workload` would stop stored results from matching.
 -/
 namespace Etna
 
@@ -53,7 +56,7 @@ def runMain (workloads : List Workload) (args : List String) : IO UInt32 := do
         | some o, true => s!", \"shrunk\": {list ((shrink o steps).inputs ())}"
         | _, _ => ""
       let secs := (Float.ofNat r.nanos) / 1e9
-      IO.println s!"\{\"workload\": {jsonStr w}, \"variant\": {jsonStr v}, \"property\": {jsonStr name}, \"strategy\": {jsonStr s}, \"seed\": {seed}, \"size\": {size}, \"attempts\": {attempts}, \"tests\": {r.tests}, \"discards\": {r.discards}, \"gen_errors\": {r.genErrors}, \"status\": {jsonStr status}, \"foundbug\": {r.failure.isSome}, \"time_s\": {secs}, \"counterexample\": {cex}{shrunk}}"
+      IO.println s!"\{\"variant\": {jsonStr v}, \"property\": {jsonStr name}, \"strategy\": {jsonStr s}, \"seed\": {seed}, \"size\": {size}, \"attempts\": {attempts}, \"tests\": {r.tests}, \"discards\": {r.discards}, \"gen_errors\": {r.genErrors}, \"status\": {jsonStr status}, \"foundbug\": {r.failure.isSome}, \"time_s\": {secs}, \"counterexample\": {cex}{shrunk}}"
     return 0
   | _ =>
     IO.eprintln "usage: etna <workload> <variant> <property|all> <strategy> [--seed N] [--size N] [--attempts N] [--shrink] [--shrink-steps N] | etna list"

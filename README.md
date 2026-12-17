@@ -19,7 +19,7 @@ Lean: [etna-lean-bst](https://github.com/alpaylan/etna-lean-bst),
   lake exe etna list
   ```
 
-  with one JSON line per run: `workload`, `variant`, `property`, `strategy`, `seed`, `size`,
+  with one JSON line per run: `variant`, `property`, `strategy`, `seed`, `size`,
   `attempts`, `tests`, `discards`, `gen_errors`, `status` (etna-cli's `FoundBug`, `GaveUp` or
   `Passed`), `foundbug`, `time_s`, `counterexample`, and with `--shrink` also `shrunk`.
 - Shrinking: `forAll` needs a [`Shrinkable`](https://github.com/leanprover-community/plausible)
