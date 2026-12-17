@@ -15,11 +15,17 @@ Lean: [etna-lean-bst](https://github.com/alpaylan/etna-lean-bst),
 
   ```
   lake exe etna <workload> <variant> <property|all> <strategy> [--seed N] [--size N] [--attempts N]
+                [--shrink] [--shrink-steps N]
   lake exe etna list
   ```
 
   with one JSON line per run: `workload`, `variant`, `property`, `strategy`, `seed`, `size`,
-  `attempts`, `tests`, `discards`, `gen_errors`, `foundbug`, `time_s`, `counterexample`.
+  `attempts`, `tests`, `discards`, `gen_errors`, `status` (etna-cli's `FoundBug`, `GaveUp` or
+  `Passed`), `foundbug`, `time_s`, `counterexample`, and with `--shrink` also `shrunk`.
+- Shrinking: `forAll` needs a [`Shrinkable`](https://github.com/leanprover-community/plausible)
+  instance for each input type (`deriving instance Shrinkable for T`). With `--shrink`
+  (`--shrink-steps N`, default 10000) the runner greedily shrinks a failing input, keeping only
+  candidates that still fail; the run's generation, and so its `counterexample`, is unchanged.
 
 Lean `v4.36.0`, Plausible `v4.36.0`. Use it from a workload's `lakefile.lean`:
 

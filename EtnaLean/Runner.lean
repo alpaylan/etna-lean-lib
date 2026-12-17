@@ -9,8 +9,11 @@ A workload repo's `Main.lean` is `def main := Etna.runMain [W.workload]`, giving
 
 One JSON line per (variant, property, strategy) run, on stdout:
 `{"workload", "variant", "property", "strategy", "seed", "size", "attempts", "tests", "discards",
-"gen_errors", "foundbug", "time_s", "counterexample"}`. `counterexample` is the list of inputs'
-`repr`s, in the test's argument order, or `null`.
+"gen_errors", "status", "foundbug", "time_s", "counterexample"}`, plus `"shrunk"` with `--shrink`.
+`status` is etna-cli's: `FoundBug`, `GaveUp` (every attempt discarded) or `Passed`.
+`counterexample` is the list of the failing inputs' `repr`s, in the test's argument order, or
+`null`; `shrunk` is the same after greedy shrinking (at most `--shrink-steps` steps, default
+10000), itself a failing input.
 -/
 namespace Etna
 
@@ -36,16 +39,24 @@ def runMain (workloads : List Workload) (args : List String) : IO UInt32 := do
     let seed := flag rest "--seed" 0
     let size := flag rest "--size" 10
     let attempts := flag rest "--attempts" 200000
+    let doShrink := rest.contains "--shrink"
+    let steps := flag rest "--shrink-steps" 10000
     for (name, t) in sel do
       let r ← run t seed size attempts
+      let list (xs : List String) := "[" ++ ", ".intercalate (xs.map jsonStr) ++ "]"
       let cex := match r.failure with
         | none => "null"
-        | some xs => "[" ++ ", ".intercalate (xs.map jsonStr) ++ "]"
+        | some o => list (o.inputs ())
+      let status :=
+        if r.failure.isSome then "FoundBug" else if r.tests == 0 && r.discards > 0 then "GaveUp" else "Passed"
+      let shrunk := match r.failure, doShrink with
+        | some o, true => s!", \"shrunk\": {list ((shrink o steps).inputs ())}"
+        | _, _ => ""
       let secs := (Float.ofNat r.nanos) / 1e9
-      IO.println s!"\{\"workload\": {jsonStr w}, \"variant\": {jsonStr v}, \"property\": {jsonStr name}, \"strategy\": {jsonStr s}, \"seed\": {seed}, \"size\": {size}, \"attempts\": {attempts}, \"tests\": {r.tests}, \"discards\": {r.discards}, \"gen_errors\": {r.genErrors}, \"foundbug\": {r.failure.isSome}, \"time_s\": {secs}, \"counterexample\": {cex}}"
+      IO.println s!"\{\"workload\": {jsonStr w}, \"variant\": {jsonStr v}, \"property\": {jsonStr name}, \"strategy\": {jsonStr s}, \"seed\": {seed}, \"size\": {size}, \"attempts\": {attempts}, \"tests\": {r.tests}, \"discards\": {r.discards}, \"gen_errors\": {r.genErrors}, \"status\": {jsonStr status}, \"foundbug\": {r.failure.isSome}, \"time_s\": {secs}, \"counterexample\": {cex}{shrunk}}"
     return 0
   | _ =>
-    IO.eprintln "usage: etna <workload> <variant> <property|all> <strategy> [--seed N] [--size N] [--attempts N] | etna list"
+    IO.eprintln "usage: etna <workload> <variant> <property|all> <strategy> [--seed N] [--size N] [--attempts N] [--shrink] [--shrink-steps N] | etna list"
     return 2
 
 end Etna
